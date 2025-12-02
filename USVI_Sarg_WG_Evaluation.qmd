@@ -5,23 +5,139 @@ format: html
 editor: visual
 ---
 
-## Quarto
+## Evaluation of the USVI Sargassum Working Group
 
-Quarto enables you to weave together content and executable code into a finished document. To learn more about Quarto see <https://quarto.org>.
+This page is dedicated to quantifying and visualizing the attendance and participation of organizations and members in the USVI Sargassum Working Group.
 
-## Running Code
+## Our Data
 
-When you click the **Render** button a document will be generated that includes both content and the output of embedded code. You can embed code like this:
+Data on the USVI Sargassum Working Group was compiled from information found in email communication and meeting notes taken by the Sargassum Liaison.
 
-```{r}
-1 + 1
-```
-
-You can add options to executable code like this
+First, we must download our necessary libraries...
 
 ```{r}
-#| echo: false
-2 * 2
+#load libraries 
+library(tidyverse)
+library(readxl)
 ```
 
-The `echo: false` option disables the printing of code (only output is displayed).
+import the data...
+
+```{r}
+#import data
+sarg_WG_data <- read_excel("./data/USVI_WG_Evaluation.xlsx")
+
+#note that this is using a relative pathway, which must be updated to reflect the users working directory and file pathways
+```
+
+and get some basic metrics
+
+```{r}
+
+metrics <- sarg_WG_data %>%
+  summarise(
+    total_invited = n(),
+    attended_any_meet = sum(att > 0),
+    attended_any_wg_meet = sum(WG_att > 0),
+    unique_org = n_distinct(org),
+    unique_types_org = n_distinct(type_org)
+    )
+
+```
+
+## Visualizing Data
+
+We want to look at representation by organization type
+
+```{r}
+
+#calculate the counts per type_of_org
+org_counts <- sarg_WG_data %>%
+  count(type_org, sort = TRUE) %>%
+  mutate(type_org = factor(type_org, levels = type_org))
+
+```
+
+Now lets graph it!
+
+```{r}
+#| echo: true
+#| fig-height: 6
+#| fig-width: 8
+
+#plot
+type_org_plot <- ggplot(org_counts, aes(x = type_org, y = n, fill = type_org)) +
+  geom_bar(stat = "identity") +
+  geom_text(aes(label = n), vjust = -0.5, size = 4) + 
+  labs(
+    title = "Working Group Representation by Organization Type",
+    x = "Type of Organization",
+    y = "Number of People Invited"
+  ) +
+  scale_fill_brewer(palette = "Set2") + #color palette
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1), #rotate x-labels
+    legend.position = "none"
+  )
+
+print(type_org_plot)
+
+#ggsave("./outputs/type_org_plot.jpeg", width = 8, height = 6)
+
+#option to save to your computer above 
+
+```
+
+We can see that individuals from a University represent the greatest number of people invited to the Working Group meetings!
+
+\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~\~
+
+We also want to see attendance by someone from each type of organization
+
+```{r}
+
+#calc mean number of meetings attended by someone from each type of org
+WG_attendance_summary <- sarg_WG_data %>%
+  group_by(type_org) %>%
+  summarise(
+    mean_meetings_attended = mean(WG_att, na.rm = TRUE),
+    total_attendees = n()
+  ) %>%
+  ungroup() %>%
+  mutate(type_org = reorder(type_org, mean_meetings_attended)) #order by mean attendance
+
+```
+
+and graph!
+
+```{r}
+#| fig-height: 6
+#| fig-width: 8
+
+#plot
+avg_WG_attendence <- ggplot(WG_attendance_summary, aes(x = type_org, y = mean_meetings_attended, fill = type_org)) +
+  geom_bar(stat = "identity") +
+  geom_text(
+    aes(label = round(mean_meetings_attended, 1)),
+    vjust = -0.5, size = 4
+  ) +
+  labs(
+    title = "Average Meeting Attendance by Organization Type",
+    x = "Type of Organization",
+    y = "Average Number of Working Group Meetings Attended"
+  ) +
+  scale_fill_brewer(palette = "Paired") +
+  theme_bw() +
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1),
+    legend.position = "none"
+  )
+
+print(avg_WG_attendence)
+
+#ggsave("./outputs/avg_WG_attendence.jpeg", width = 8, height = 6)
+
+```
+
+Here we can see that individuals from non-profits have the greatest attendance on average!
